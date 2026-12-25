@@ -1,0 +1,1604 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Memory Matching Card — เกมจับคู่การ์ดความจำ</title>
+    <meta
+      name="description"
+      content="เว็บเกมจับคู่การ์ดความจำ ฝึกความจำและสมาธิ เลือกธีมและความยากได้ พร้อมเสียงประกอบ Web Audio API บันทึกสถิติอัตโนมัติ และพลุฉลองเมื่อชนะ"
+    />
+    <meta property="og:title" content="Memory Matching Card — เกมจับคู่การ์ดความจำ" />
+    <meta
+      property="og:description"
+      content="เว็บเกมจับคู่การ์ดความจำ ฝึกความจำและสมาธิ เล่นได้ทันทีทั้งมือถือและคอมพิวเตอร์"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* =========================================================
+         Design Tokens — โทนสีพาสเทลสดใส สบายตาสำหรับนักเรียน
+         ========================================================= */
+      :root {
+        --bg-canvas: #f3f6fb;
+        --bg-wash-a: rgba(186, 230, 253, 0.45);
+        --bg-wash-b: rgba(216, 202, 255, 0.38);
+        --bg-wash-c: rgba(187, 247, 208, 0.32);
+
+        --surface: #ffffff;
+        --surface-soft: #f8fafd;
+        --border-subtle: #dce5f0;
+        --border-strong: #c6d4e6;
+
+        --ink: #1e293b;
+        --ink-muted: #52637a;
+
+        --accent: #4f6ef7;
+        --accent-hover: #3b5ae6;
+        --accent-soft: #edf1ff;
+
+        --card-back-a: #6b8cff;
+        --card-back-b: #516ee8;
+
+        --success: #059669;
+        --success-bg: #ecfdf5;
+        --success-border: #6ee7b7;
+
+        --warn: #d97706;
+        --warn-bg: #fffbeb;
+
+        --danger: #e11d48;
+        --danger-bg: #fff1f2;
+
+        --radius-lg: 18px;
+        --radius-md: 14px;
+        --radius-sm: 10px;
+
+        --shadow-panel: 0 10px 30px -14px rgba(30, 41, 59, 0.12);
+        --shadow-card: 0 6px 16px -6px rgba(59, 90, 230, 0.2);
+        --shadow-card-face: 0 4px 12px -6px rgba(30, 41, 59, 0.14);
+
+        --font-display: 'Fredoka', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+        --font-sans: 'Noto Sans Thai', 'Fredoka', system-ui, -apple-system, sans-serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: var(--bg-canvas);
+        background-image:
+          radial-gradient(60% 50% at 10% 0%, var(--bg-wash-a), transparent 70%),
+          radial-gradient(50% 45% at 92% 8%, var(--bg-wash-b), transparent 70%),
+          radial-gradient(55% 45% at 50% 100%, var(--bg-wash-c), transparent 72%);
+        background-attachment: fixed;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        border: none;
+        background: none;
+        color: inherit;
+      }
+
+      button:focus-visible {
+        outline: 3px solid rgba(79, 110, 247, 0.45);
+        outline-offset: 2px;
+      }
+
+      /* =========================================================
+         Layout Wrapper — Mobile-first container
+         ========================================================= */
+      .app {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 18px 16px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-height: 100svh;
+      }
+
+      /* =========================================================
+         Header & Actions
+         ========================================================= */
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        min-width: 0;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(1.35rem, 4.4vw, 1.85rem);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        line-height: 1.15;
+      }
+
+      .brand-subtitle {
+        margin: 2px 0 0;
+        font-size: 0.85rem;
+        color: var(--ink-muted);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        height: 44px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        color: var(--ink);
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+        white-space: nowrap;
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-soft);
+        border-color: var(--border-strong);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.96);
+      }
+
+      .icon-btn svg {
+        width: 19px;
+        height: 19px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn[aria-pressed='true'] {
+        color: var(--ink-muted);
+        background: #eef2f7;
+      }
+
+      .btn-restart {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: 44px;
+        padding: 0 16px;
+        border-radius: var(--radius-sm);
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+        box-shadow: 0 6px 14px -8px rgba(79, 110, 247, 0.65);
+        transition: background-color 160ms ease, transform 120ms ease;
+      }
+
+      .btn-restart:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-restart:active {
+        transform: scale(0.97);
+      }
+
+      .btn-restart svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .btn-label-desktop {
+        display: inline;
+      }
+
+      @media (max-width: 440px) {
+        .btn-label-desktop {
+          display: none;
+        }
+        .btn-restart {
+          padding: 0 13px;
+        }
+      }
+
+      /* =========================================================
+         Controls Panel (Difficulty & Theme)
+         ========================================================= */
+      .controls-panel {
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        padding: 14px 16px;
+        box-shadow: var(--shadow-panel);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      @media (min-width: 640px) {
+        .controls-panel {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+        }
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .control-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .segmented {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .seg-btn {
+        height: 40px;
+        padding: 0 13px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-soft);
+        color: var(--ink-muted);
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .seg-btn:hover {
+        color: var(--ink);
+        border-color: var(--border-strong);
+      }
+
+      .seg-btn:active {
+        transform: scale(0.97);
+      }
+
+      .seg-btn[aria-pressed='true'] {
+        background: var(--accent-soft);
+        border-color: rgba(79, 110, 247, 0.48);
+        color: var(--accent-hover);
+      }
+
+      /* =========================================================
+         Status Bar — Moves, Timer, Pairs, Best Record
+         ========================================================= */
+      .stats-bar {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+      }
+
+      @media (max-width: 480px) {
+        .stats-bar {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 10px;
+        }
+      }
+
+      .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        min-width: 0;
+      }
+
+      @media (min-width: 481px) {
+        .stat-item + .stat-item {
+          border-left: 1px solid #edf2f7;
+        }
+      }
+
+      .stat-label {
+        font-size: 0.74rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      .stat-value {
+        margin-top: 2px;
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        line-height: 1.2;
+      }
+
+      .stat-sub {
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        margin-top: 1px;
+      }
+
+      /* =========================================================
+         Board & 3D Flip Cards
+         ========================================================= */
+      .board-wrapper {
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        padding: 14px;
+        box-shadow: var(--shadow-panel);
+      }
+
+      @media (min-width: 600px) {
+        .board-wrapper {
+          padding: 20px;
+        }
+      }
+
+      .board-hint {
+        margin: 0 0 12px;
+        text-align: center;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+      }
+
+      .board-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        max-width: 560px;
+        margin: 0 auto;
+        perspective: 1100px;
+      }
+
+      @media (min-width: 520px) {
+        .board-grid {
+          gap: 14px;
+        }
+      }
+
+      .card-slot {
+        aspect-ratio: 1 / 1.06;
+        min-height: 68px;
+        perspective: 900px;
+      }
+
+      .card-btn {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        transform-style: preserve-3d;
+        transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        border-radius: var(--radius-md);
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .card-btn:hover:not(:disabled):not(.is-flipped) {
+        transform: translateY(-2px);
+      }
+
+      .card-btn.is-flipped,
+      .card-btn.is-matched {
+        transform: rotateY(180deg);
+      }
+
+      .card-btn.is-matched {
+        cursor: default;
+      }
+
+      .card-btn.is-matched .card-front {
+        background: var(--success-bg);
+        border-color: var(--success-border);
+        animation: match-pop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .card-btn.is-mismatch .card-front {
+        background: var(--danger-bg);
+        border-color: #fda4af;
+        animation: mismatch-wiggle 380ms ease;
+      }
+
+      .card-face {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-md);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      /* ด้านหลังการ์ด (คว่ำ) */
+      .card-back {
+        background: linear-gradient(145deg, var(--card-back-a) 0%, var(--card-back-b) 100%);
+        border: 2px solid rgba(255, 255, 255, 0.65);
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+      }
+
+      .card-back::before {
+        content: '';
+        position: absolute;
+        inset: 7px;
+        border-radius: calc(var(--radius-md) - 5px);
+        border: 1.5px dashed rgba(255, 255, 255, 0.42);
+      }
+
+      .card-back-mark {
+        font-family: var(--font-display);
+        font-size: clamp(1.3rem, 5vw, 1.9rem);
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.92);
+        line-height: 1;
+      }
+
+      /* ด้านหน้าการ์ด (หงาย) */
+      .card-front {
+        background: var(--surface);
+        border: 2px solid var(--border-subtle);
+        box-shadow: var(--shadow-card-face);
+        transform: rotateY(180deg);
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .card-symbol {
+        font-size: clamp(2rem, 9vw, 3.35rem);
+        line-height: 1.05;
+        filter: drop-shadow(0 2px 3px rgba(30, 41, 59, 0.08));
+      }
+
+      .card-btn.is-matched .card-check {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        background: var(--success);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .card-check {
+        display: none;
+      }
+
+      .card-check svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      @keyframes match-pop {
+        0% {
+          transform: rotateY(180deg) scale(1);
+        }
+        45% {
+          transform: rotateY(180deg) scale(1.07);
+        }
+        100% {
+          transform: rotateY(180deg) scale(1);
+        }
+      }
+
+      @keyframes mismatch-wiggle {
+        0%, 100% {
+          transform: rotateY(180deg) translateX(0);
+        }
+        22% {
+          transform: rotateY(180deg) translateX(-6px);
+        }
+        50% {
+          transform: rotateY(180deg) translateX(6px);
+        }
+        75% {
+          transform: rotateY(180deg) translateX(-3px);
+        }
+      }
+
+      /* Card deal-in stagger */
+      @keyframes card-enter {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .card-slot.entering {
+        animation: card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      }
+
+      /* =========================================================
+         Footer
+         ========================================================= */
+      .footer {
+        margin-top: auto;
+        padding-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .reset-stats-btn {
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        padding: 4px 2px;
+      }
+
+      .reset-stats-btn:hover {
+        color: var(--danger);
+      }
+
+      /* =========================================================
+         Confetti Canvas
+         ========================================================= */
+      #confetti-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 60;
+      }
+
+      /* =========================================================
+         Victory Modal
+         ========================================================= */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 50;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 220ms ease;
+      }
+
+      .modal-backdrop.is-open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 22px;
+        padding: 28px 24px 24px;
+        text-align: center;
+        box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.35);
+        transform: translateY(14px) scale(0.96);
+        transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .modal-backdrop.is-open .modal-card {
+        transform: translateY(0) scale(1);
+      }
+
+      .trophy-mark {
+        font-size: 3.1rem;
+        line-height: 1;
+        margin-bottom: 10px;
+      }
+
+      .modal-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.65rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .modal-subtitle {
+        margin: 6px 0 0;
+        font-size: 0.92rem;
+        color: var(--ink-muted);
+      }
+
+      .record-note {
+        margin: 14px auto 0;
+        display: none;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--warn);
+        background: var(--warn-bg);
+        border: 1px solid #fde68a;
+        border-radius: var(--radius-sm);
+        padding: 8px 12px;
+      }
+
+      .record-note.is-visible {
+        display: block;
+      }
+
+      .modal-stats {
+        margin: 20px 0 22px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .modal-stat-box {
+        background: var(--surface-soft);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 12px 10px;
+      }
+
+      .modal-stat-label {
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+      }
+
+      .modal-stat-val {
+        margin-top: 2px;
+        font-family: var(--font-display);
+        font-size: 1.45rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+
+      .modal-stat-best {
+        margin-top: 2px;
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .modal-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .btn-play-again {
+        width: 100%;
+        height: 48px;
+        border-radius: var(--radius-md);
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 0.98rem;
+        font-weight: 700;
+        box-shadow: 0 8px 18px -10px rgba(79, 110, 247, 0.75);
+        transition: background-color 160ms ease, transform 120ms ease;
+      }
+
+      .btn-play-again:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-play-again:active {
+        transform: scale(0.98);
+      }
+
+      .btn-close-modal {
+        width: 100%;
+        height: 42px;
+        border-radius: var(--radius-md);
+        color: var(--ink-muted);
+        font-size: 0.88rem;
+        font-weight: 600;
+      }
+
+      .btn-close-modal:hover {
+        background: #f1f5f9;
+        color: var(--ink);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card-btn,
+        .card-slot.entering,
+        .card-btn.is-matched .card-front,
+        .card-btn.is-mismatch .card-front,
+        .modal-backdrop,
+        .modal-card {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+    <div class="app">
+      <!-- ส่วนหัว -->
+      <header class="header">
+        <div class="brand">
+          <h1 class="brand-title">Memory Matching Card</h1>
+          <p class="brand-subtitle">ฝึกความจำและสมาธิ · จับคู่การ์ดให้ครบ</p>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="sound-toggle"
+            class="icon-btn"
+            aria-pressed="false"
+            aria-label="เปิดหรือปิดเสียงประกอบ"
+            title="เปิด/ปิดเสียง"
+          >
+            <svg id="sound-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="sound-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+
+          <button type="button" id="restart-btn" class="btn-restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>เริ่มใหม่<span class="btn-label-desktop"> (Restart)</span></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ตัวเลือกระดับความยากและธีม -->
+      <section class="controls-panel" aria-label="ตั้งค่าเกม">
+        <div class="control-group">
+          <span class="control-label">ระดับความยาก</span>
+          <div class="segmented" role="group" aria-label="เลือกระดับความยาก">
+            <button type="button" class="seg-btn" data-difficulty="easy" aria-pressed="true">
+              ง่าย 4×3
+            </button>
+            <button type="button" class="seg-btn" data-difficulty="medium" aria-pressed="false">
+              ปานกลาง 4×4
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">ธีมการ์ด</span>
+          <div class="segmented" role="group" aria-label="เลือกธีมการ์ด">
+            <button type="button" class="seg-btn" data-theme="emoji" aria-pressed="true">
+              <span aria-hidden="true">😄</span> อีโมจิ
+            </button>
+            <button type="button" class="seg-btn" data-theme="animals" aria-pressed="false">
+              <span aria-hidden="true">🐶</span> สัตว์
+            </button>
+            <button type="button" class="seg-btn" data-theme="fruits" aria-pressed="false">
+              <span aria-hidden="true">🍎</span> ผลไม้
+            </button>
+            <button type="button" class="seg-btn" data-theme="study" aria-pressed="false">
+              <span aria-hidden="true">📚</span> การเรียน
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- แถบสถานะ -->
+      <section class="stats-bar" aria-label="สถิติการเล่น">
+        <div class="stat-item">
+          <span class="stat-label">จำนวนครั้ง</span>
+          <span class="stat-value" id="moves-value">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">เวลา</span>
+          <span class="stat-value" id="timer-value">00:00</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">จับคู่แล้ว</span>
+          <span class="stat-value" id="pairs-value">0/6</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">สถิติที่ดีที่สุด</span>
+          <span class="stat-value" id="best-time-value">--:--</span>
+          <span class="stat-sub" id="best-moves-value">น้อยสุด: -- ครั้ง</span>
+        </div>
+      </section>
+
+      <!-- ตารางการ์ด -->
+      <main class="board-wrapper">
+        <p class="board-hint" id="board-hint">แตะการ์ดใบแรกเพื่อเริ่มจับเวลา</p>
+        <div class="board-grid" id="board-grid" role="grid" aria-label="ตารางการ์ดความจำ"></div>
+      </main>
+
+      <!-- ส่วนท้าย -->
+      <footer class="footer">
+        <span>บันทึกสถิติอัตโนมัติในเบราว์เซอร์ · ใช้งานได้แบบออฟไลน์</span>
+        <button type="button" id="clear-stats-btn" class="reset-stats-btn">ล้างสถิติทั้งหมด</button>
+      </footer>
+    </div>
+
+    <!-- หน้าต่างสรุปผลเมื่อชนะ -->
+    <div
+      class="modal-backdrop"
+      id="victory-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-title"
+      aria-hidden="true"
+    >
+      <div class="modal-card">
+        <div class="trophy-mark" aria-hidden="true">🏆</div>
+        <h2 class="modal-title" id="victory-title">ยอดเยี่ยมมาก!</h2>
+        <p class="modal-subtitle" id="victory-subtitle">คุณจับคู่การ์ดครบทุกคู่แล้ว</p>
+        <div class="record-note" id="record-note"></div>
+
+        <div class="modal-stats">
+          <div class="modal-stat-box">
+            <div class="modal-stat-label">เวลาที่ใช้</div>
+            <div class="modal-stat-val" id="modal-time">00:00</div>
+            <div class="modal-stat-best" id="modal-best-time">ดีที่สุด: --:--</div>
+          </div>
+          <div class="modal-stat-box">
+            <div class="modal-stat-label">จำนวนครั้งที่เปิด</div>
+            <div class="modal-stat-val" id="modal-moves">0</div>
+            <div class="modal-stat-best" id="modal-best-moves">น้อยที่สุด: --</div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="play-again-btn" class="btn-play-again">เล่นอีกครั้ง</button>
+          <button type="button" id="close-modal-btn" class="btn-close-modal">ดูการ์ดบนกระดาน</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================
+        // 1. ข้อมูลธีมการ์ดและระดับความยาก
+        // =========================================================
+        const THEMES = {
+          emoji: {
+            label: 'อีโมจิ',
+            items: ['😄', '🚀', '🌈', '⭐', '🎵', '🎈', '💎', '🦋', '🎉', '🔥'],
+          },
+          animals: {
+            label: 'สัตว์',
+            items: ['🐶', '🐱', '🐰', '🦊', '🐼', '🐨', '🐸', '🐧', '🦁', '🐢'],
+          },
+          fruits: {
+            label: 'ผลไม้',
+            items: ['🍎', '🍊', '🍓', '🍇', '🍉', '🍑', '🍍', '🥝', '🍒', '🥭'],
+          },
+          study: {
+            label: 'การเรียน',
+            items: ['📚', '✏️', '🔬', '🎨', '🌍', '💡', '📐', '🎧', '🎓', '⏰'],
+          },
+        };
+
+        const DIFFICULTIES = {
+          easy: { label: 'ง่าย 4×3', pairs: 6 },
+          medium: { label: 'ปานกลาง 4×4', pairs: 8 },
+        };
+
+        const STORAGE_KEY_STATS = 'memory_matching_card_stats_v1';
+        const STORAGE_KEY_MUTED = 'memory_matching_card_muted_v1';
+        const MISMATCH_DELAY_MS = 800;
+
+        // =========================================================
+        // 2. ตัวแปรสถานะของเกม
+        // =========================================================
+        const state = {
+          difficulty: 'easy',
+          theme: 'emoji',
+          cards: [],
+          flippedIndices: [],
+          matchedPairs: 0,
+          totalPairs: 6,
+          moves: 0,
+          elapsedSeconds: 0,
+          timerStarted: false,
+          timerInterval: null,
+          flipTimeout: null,
+          isLocked: false,
+          isWon: false,
+          muted: loadMutedPreference(),
+        };
+
+        // =========================================================
+        // 3. อ้างอิง DOM Elements
+        // =========================================================
+        const boardGrid = document.getElementById('board-grid');
+        const boardHint = document.getElementById('board-hint');
+        const movesValue = document.getElementById('moves-value');
+        const timerValue = document.getElementById('timer-value');
+        const pairsValue = document.getElementById('pairs-value');
+        const bestTimeValue = document.getElementById('best-time-value');
+        const bestMovesValue = document.getElementById('best-moves-value');
+        const soundToggle = document.getElementById('sound-toggle');
+        const soundIconOn = document.getElementById('sound-icon-on');
+        const soundIconOff = document.getElementById('sound-icon-off');
+        const restartBtn = document.getElementById('restart-btn');
+        const clearStatsBtn = document.getElementById('clear-stats-btn');
+        const victoryModal = document.getElementById('victory-modal');
+        const victorySubtitle = document.getElementById('victory-subtitle');
+        const recordNote = document.getElementById('record-note');
+        const modalTime = document.getElementById('modal-time');
+        const modalMoves = document.getElementById('modal-moves');
+        const modalBestTime = document.getElementById('modal-best-time');
+        const modalBestMoves = document.getElementById('modal-best-moves');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const diffButtons = document.querySelectorAll('[data-difficulty]');
+        const themeButtons = document.querySelectorAll('[data-theme]');
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+
+        // =========================================================
+        // 4. ระบบเสียงประกอบ (Web Audio API)
+        // =========================================================
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        }
+
+        function playTone(freq, duration, type, volume, delay, endFreq) {
+          if (state.muted) return;
+          const ctx = ensureAudioContext();
+          if (!ctx) return;
+
+          const start = ctx.currentTime + (delay || 0);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+          }
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(volume || 0.08, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(start);
+          osc.stop(start + duration + 0.02);
+        }
+
+        const sfx = {
+          flip: function () {
+            playTone(360, 0.07, 'sine', 0.06, 0, 520);
+          },
+          match: function () {
+            playTone(523.25, 0.14, 'triangle', 0.08, 0);
+            playTone(659.25, 0.16, 'triangle', 0.08, 0.07);
+            playTone(783.99, 0.24, 'triangle', 0.09, 0.14);
+          },
+          mismatch: function () {
+            playTone(260, 0.14, 'sine', 0.07, 0, 210);
+            playTone(205, 0.18, 'sine', 0.06, 0.1, 175);
+          },
+          win: function () {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+            const delays = [0, 0.09, 0.18, 0.28, 0.42, 0.52];
+            const durs = [0.14, 0.14, 0.16, 0.18, 0.12, 0.42];
+            for (let i = 0; i < notes.length; i += 1) {
+              playTone(notes[i], durs[i], 'triangle', 0.09, delays[i]);
+            }
+          },
+        };
+
+        // =========================================================
+        // 5. จัดการ Local Storage (สถิติและตั้งค่าเสียง)
+        // =========================================================
+        function loadMutedPreference() {
+          try {
+            return window.localStorage.getItem(STORAGE_KEY_MUTED) === '1';
+          } catch (err) {
+            return false;
+          }
+        }
+
+        function saveMutedPreference(muted) {
+          try {
+            window.localStorage.setItem(STORAGE_KEY_MUTED, muted ? '1' : '0');
+          } catch (err) {
+            // ข้ามหากเบราว์เซอร์ปิดกั้น storage
+          }
+        }
+
+        function loadStats() {
+          try {
+            const raw = window.localStorage.getItem(STORAGE_KEY_STATS);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : {};
+          } catch (err) {
+            return {};
+          }
+        }
+
+        function saveStats(stats) {
+          try {
+            window.localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(stats));
+          } catch (err) {
+            // ข้ามหากเบราว์เซอร์ปิดกั้น storage
+          }
+        }
+
+        function getBestForDifficulty(diff) {
+          const all = loadStats();
+          const entry = all[diff];
+          if (!entry || typeof entry !== 'object') {
+            return { bestTime: null, bestMoves: null };
+          }
+          return {
+            bestTime: typeof entry.bestTime === 'number' ? entry.bestTime : null,
+            bestMoves: typeof entry.bestMoves === 'number' ? entry.bestMoves : null,
+          };
+        }
+
+        function updateBestRecords(diff, timeSec, movesCount) {
+          const all = loadStats();
+          const current = getBestForDifficulty(diff);
+          let newTimeRecord = false;
+          let newMovesRecord = false;
+
+          let bestTime = current.bestTime;
+          let bestMoves = current.bestMoves;
+
+          if (bestTime === null || timeSec < bestTime) {
+            bestTime = timeSec;
+            newTimeRecord = true;
+          }
+          if (bestMoves === null || movesCount < bestMoves) {
+            bestMoves = movesCount;
+            newMovesRecord = true;
+          }
+
+          all[diff] = { bestTime: bestTime, bestMoves: bestMoves };
+          saveStats(all);
+
+          return {
+            bestTime: bestTime,
+            bestMoves: bestMoves,
+            newTimeRecord: newTimeRecord,
+            newMovesRecord: newMovesRecord,
+          };
+        }
+
+        // =========================================================
+        // 6. ฟังก์ชันช่วย (Format เวลา & Fisher-Yates Shuffle)
+        // =========================================================
+        function formatTime(totalSeconds) {
+          const mins = Math.floor(totalSeconds / 60);
+          const secs = totalSeconds % 60;
+          return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        }
+
+        function fisherYatesShuffle(array) {
+          const arr = array.slice();
+          for (let i = arr.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const temp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = temp;
+          }
+          return arr;
+        }
+
+        // =========================================================
+        // 7. Confetti พลุกระดาษฉลองชนะ (HTML5 Canvas)
+        // =========================================================
+        let confettiPieces = [];
+        let confettiFrameId = null;
+
+        function resizeConfettiCanvas() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+          confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+          confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function stopConfetti() {
+          if (confettiFrameId !== null) {
+            cancelAnimationFrame(confettiFrameId);
+            confettiFrameId = null;
+          }
+          confettiPieces = [];
+          confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        }
+
+        function launchConfetti() {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+          }
+          stopConfetti();
+          resizeConfettiCanvas();
+
+          const colors = ['#4F6EF7', '#34D399', '#FBBF24', '#F472B6', '#A78BFA', '#38BDF8', '#FB923C'];
+          const count = Math.min(130, Math.max(70, Math.floor(window.innerWidth / 8)));
+
+          confettiPieces = Array.from({ length: count }, function (_, i) {
+            const fromLeft = i % 2 === 0;
+            return {
+              x: fromLeft ? window.innerWidth * 0.15 : window.innerWidth * 0.85,
+              y: window.innerHeight * 0.35 + (Math.random() - 0.5) * 60,
+              vx: (fromLeft ? 1 : -1) * (2.5 + Math.random() * 6.5) + (Math.random() - 0.5) * 3,
+              vy: -6 - Math.random() * 8.5,
+              gravity: 0.22 + Math.random() * 0.08,
+              size: 6 + Math.random() * 6,
+              color: colors[i % colors.length],
+              rotation: Math.random() * Math.PI * 2,
+              rotationSpeed: (Math.random() - 0.5) * 0.24,
+              shape: Math.random() > 0.35 ? 'rect' : 'circle',
+              opacity: 1,
+            };
+          });
+
+          function animate() {
+            confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            let alive = 0;
+
+            for (let i = 0; i < confettiPieces.length; i += 1) {
+              const p = confettiPieces[i];
+              p.vy += p.gravity;
+              p.vx *= 0.992;
+              p.x += p.vx;
+              p.y += p.vy;
+              p.rotation += p.rotationSpeed;
+
+              if (p.y > window.innerHeight + 30) {
+                p.opacity = 0;
+              } else if (p.y > window.innerHeight * 0.82) {
+                p.opacity = Math.max(0, p.opacity - 0.03);
+              }
+
+              if (p.opacity > 0.02) {
+                alive += 1;
+                confettiCtx.save();
+                confettiCtx.globalAlpha = p.opacity;
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate(p.rotation);
+                confettiCtx.fillStyle = p.color;
+                if (p.shape === 'rect') {
+                  confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.55);
+                } else {
+                  confettiCtx.beginPath();
+                  confettiCtx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
+                  confettiCtx.fill();
+                }
+                confettiCtx.restore();
+              }
+            }
+
+            if (alive > 0) {
+              confettiFrameId = requestAnimationFrame(animate);
+            } else {
+              stopConfetti();
+            }
+          }
+
+          confettiFrameId = requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resizeConfettiCanvas);
+
+        // =========================================================
+        // 8. ฟังก์ชันอัปเดต UI และตัวจับเวลา
+        // =========================================================
+        function stopTimer() {
+          if (state.timerInterval !== null) {
+            clearInterval(state.timerInterval);
+            state.timerInterval = null;
+          }
+        }
+
+        function startTimerIfNeeded() {
+          if (state.timerStarted || state.isWon) return;
+          state.timerStarted = true;
+          boardHint.textContent = 'จับคู่ให้ครบทุกคู่โดยใช้จำนวนครั้งให้น้อยที่สุด';
+          state.timerInterval = window.setInterval(function () {
+            state.elapsedSeconds += 1;
+            timerValue.textContent = formatTime(state.elapsedSeconds);
+          }, 1000);
+        }
+
+        function renderStats() {
+          movesValue.textContent = String(state.moves);
+          timerValue.textContent = formatTime(state.elapsedSeconds);
+          pairsValue.textContent = state.matchedPairs + '/' + state.totalPairs;
+
+          const best = getBestForDifficulty(state.difficulty);
+          bestTimeValue.textContent = best.bestTime !== null ? formatTime(best.bestTime) : '--:--';
+          bestMovesValue.textContent =
+            best.bestMoves !== null ? 'น้อยสุด: ' + best.bestMoves + ' ครั้ง' : 'น้อยสุด: -- ครั้ง';
+        }
+
+        function renderSoundToggle() {
+          soundToggle.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+          soundIconOn.style.display = state.muted ? 'none' : 'block';
+          soundIconOff.style.display = state.muted ? 'block' : 'none';
+        }
+
+        function syncControlButtons() {
+          diffButtons.forEach(function (btn) {
+            btn.setAttribute('aria-pressed', btn.dataset.difficulty === state.difficulty ? 'true' : 'false');
+          });
+          themeButtons.forEach(function (btn) {
+            btn.setAttribute('aria-pressed', btn.dataset.theme === state.theme ? 'true' : 'false');
+          });
+        }
+
+        function closeVictoryModal() {
+          victoryModal.classList.remove('is-open');
+          victoryModal.setAttribute('aria-hidden', 'true');
+        }
+
+        function openVictoryModal(records) {
+          const diffInfo = DIFFICULTIES[state.difficulty];
+          const themeInfo = THEMES[state.theme];
+
+          victorySubtitle.textContent =
+            'ระดับ' + diffInfo.label + ' · ธีม' + themeInfo.label;
+
+          modalTime.textContent = formatTime(state.elapsedSeconds);
+          modalMoves.textContent = String(state.moves);
+          modalBestTime.textContent =
+            records.bestTime !== null ? 'ดีที่สุด: ' + formatTime(records.bestTime) : 'ดีที่สุด: --:--';
+          modalBestMoves.textContent =
+            records.bestMoves !== null ? 'น้อยที่สุด: ' + records.bestMoves + ' ครั้ง' : 'น้อยที่สุด: --';
+
+          const notes = [];
+          if (records.newTimeRecord) notes.push('สถิติเวลาใหม่!');
+          if (records.newMovesRecord) notes.push('สถิติจำนวนครั้งน้อยที่สุดใหม่!');
+
+          if (notes.length > 0) {
+            recordNote.textContent = '🎉 ' + notes.join(' · ');
+            recordNote.classList.add('is-visible');
+          } else {
+            recordNote.classList.remove('is-visible');
+            recordNote.textContent = '';
+          }
+
+          victoryModal.classList.add('is-open');
+          victoryModal.setAttribute('aria-hidden', 'false');
+          playAgainBtn.focus();
+        }
+
+        // =========================================================
+        // 9. สร้างและเริ่มเกมใหม่ (Shuffle & Render Grid)
+        // =========================================================
+        function buildDeck(themeKey, pairCount) {
+          const pool = fisherYatesShuffle(THEMES[themeKey].items).slice(0, pairCount);
+          const paired = [];
+          for (let i = 0; i < pool.length; i += 1) {
+            const symbol = pool[i];
+            paired.push({ pairId: i, symbol: symbol, matched: false, flipped: false });
+            paired.push({ pairId: i, symbol: symbol, matched: false, flipped: false });
+          }
+          return fisherYatesShuffle(paired);
+        }
+
+        function getCardButton(index) {
+          return boardGrid.querySelector('.card-btn[data-index="' + index + '"]');
+        }
+
+        function renderBoard() {
+          boardGrid.innerHTML = '';
+
+          state.cards.forEach(function (card, index) {
+            const slot = document.createElement('div');
+            slot.className = 'card-slot entering';
+            slot.style.animationDelay = Math.min(index * 24, 320) + 'ms';
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'card-btn';
+            btn.dataset.index = String(index);
+            btn.setAttribute('aria-label', 'การ์ดใบที่ ' + (index + 1) + ' (คว่ำอยู่)');
+
+            btn.innerHTML =
+              '<span class="card-face card-back" aria-hidden="true">' +
+              '  <span class="card-back-mark">?</span>' +
+              '</span>' +
+              '<span class="card-face card-front">' +
+              '  <span class="card-symbol" aria-hidden="true">' + card.symbol + '</span>' +
+              '  <span class="card-check" aria-hidden="true">' +
+              '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
+              '  </span>' +
+              '</span>';
+
+            btn.addEventListener('click', function () {
+              handleCardClick(index);
+            });
+
+            slot.appendChild(btn);
+            boardGrid.appendChild(slot);
+          });
+        }
+
+        function startNewGame() {
+          stopTimer();
+          if (state.flipTimeout !== null) {
+            clearTimeout(state.flipTimeout);
+            state.flipTimeout = null;
+          }
+          stopConfetti();
+          closeVictoryModal();
+
+          const config = DIFFICULTIES[state.difficulty];
+          state.totalPairs = config.pairs;
+          state.cards = buildDeck(state.theme, config.pairs);
+          state.flippedIndices = [];
+          state.matchedPairs = 0;
+          state.moves = 0;
+          state.elapsedSeconds = 0;
+          state.timerStarted = false;
+          state.isLocked = false;
+          state.isWon = false;
+
+          boardHint.textContent = 'แตะการ์ดใบแรกเพื่อเริ่มจับเวลา';
+          syncControlButtons();
+          renderStats();
+          renderBoard();
+        }
+
+        // =========================================================
+        // 10. ลอจิกหลักการคลิกเปิดการ์ดและตรวจสอบคู่
+        // =========================================================
+        function handleCardClick(index) {
+          if (state.isLocked || state.isWon) return;
+
+          const card = state.cards[index];
+          if (!card || card.matched || card.flipped) return;
+          if (state.flippedIndices.length >= 2) return;
+
+          startTimerIfNeeded();
+
+          card.flipped = true;
+          state.flippedIndices.push(index);
+
+          const btn = getCardButton(index);
+          if (btn) {
+            btn.classList.add('is-flipped');
+            btn.setAttribute('aria-label', 'การ์ดใบที่ ' + (index + 1) + ': ' + card.symbol);
+          }
+
+          sfx.flip();
+
+          if (state.flippedIndices.length === 2) {
+            state.moves += 1;
+            renderStats();
+            checkPairMatch();
+          }
+        }
+
+        function checkPairMatch() {
+          const firstIdx = state.flippedIndices[0];
+          const secondIdx = state.flippedIndices[1];
+          const firstCard = state.cards[firstIdx];
+          const secondCard = state.cards[secondIdx];
+          const firstBtn = getCardButton(firstIdx);
+          const secondBtn = getCardButton(secondIdx);
+
+          state.isLocked = true;
+
+          if (firstCard.pairId === secondCard.pairId) {
+            // จับคู่ตรงกัน!
+            firstCard.matched = true;
+            secondCard.matched = true;
+            state.matchedPairs += 1;
+
+            if (firstBtn) {
+              firstBtn.classList.add('is-matched');
+              firstBtn.disabled = true;
+              firstBtn.setAttribute('aria-label', 'จับคู่แล้ว: ' + firstCard.symbol);
+            }
+            if (secondBtn) {
+              secondBtn.classList.add('is-matched');
+              secondBtn.disabled = true;
+              secondBtn.setAttribute('aria-label', 'จับคู่แล้ว: ' + secondCard.symbol);
+            }
+
+            sfx.match();
+            state.flippedIndices = [];
+            state.isLocked = false;
+            renderStats();
+
+            if (state.matchedPairs === state.totalPairs) {
+              handleVictory();
+            }
+          } else {
+            // ไม่ตรงกัน: หน่วงเวลา ~0.8 วินาทีแล้วคว่ำกลับ
+            if (firstBtn) firstBtn.classList.add('is-mismatch');
+            if (secondBtn) secondBtn.classList.add('is-mismatch');
+
+            window.setTimeout(function () {
+              sfx.mismatch();
+            }, 140);
+
+            state.flipTimeout = window.setTimeout(function () {
+              firstCard.flipped = false;
+              secondCard.flipped = false;
+
+              if (firstBtn) {
+                firstBtn.classList.remove('is-flipped', 'is-mismatch');
+                firstBtn.setAttribute('aria-label', 'การ์ดใบที่ ' + (firstIdx + 1) + ' (คว่ำอยู่)');
+              }
+              if (secondBtn) {
+                secondBtn.classList.remove('is-flipped', 'is-mismatch');
+                secondBtn.setAttribute('aria-label', 'การ์ดใบที่ ' + (secondIdx + 1) + ' (คว่ำอยู่)');
+              }
+
+              state.flippedIndices = [];
+              state.isLocked = false;
+              state.flipTimeout = null;
+            }, MISMATCH_DELAY_MS);
+          }
+        }
+
+        function handleVictory() {
+          state.isWon = true;
+          stopTimer();
+          boardHint.textContent = 'จับคู่ครบแล้ว! กด "เริ่มใหม่" เพื่อเล่นรอบถัดไป';
+
+          const records = updateBestRecords(state.difficulty, state.elapsedSeconds, state.moves);
+          renderStats();
+
+          sfx.win();
+          launchConfetti();
+
+          window.setTimeout(function () {
+            if (state.isWon) {
+              openVictoryModal(records);
+            }
+          }, 420);
+        }
+
+        // =========================================================
+        // 11. ผูก Event Listeners
+        // =========================================================
+        diffButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const nextDiff = btn.dataset.difficulty;
+            if (nextDiff && DIFFICULTIES[nextDiff] && nextDiff !== state.difficulty) {
+              state.difficulty = nextDiff;
+              startNewGame();
+            }
+          });
+        });
+
+        themeButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const nextTheme = btn.dataset.theme;
+            if (nextTheme && THEMES[nextTheme] && nextTheme !== state.theme) {
+              state.theme = nextTheme;
+              startNewGame();
+            }
+          });
+        });
+
+        soundToggle.addEventListener('click', function () {
+          state.muted = !state.muted;
+          saveMutedPreference(state.muted);
+          renderSoundToggle();
+          if (!state.muted) {
+            sfx.flip();
+          }
+        });
+
+        restartBtn.addEventListener('click', startNewGame);
+        playAgainBtn.addEventListener('click', startNewGame);
+        closeModalBtn.addEventListener('click', closeVictoryModal);
+
+        victoryModal.addEventListener('click', function (event) {
+          if (event.target === victoryModal) {
+            closeVictoryModal();
+          }
+        });
+
+        document.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && victoryModal.classList.contains('is-open')) {
+            closeVictoryModal();
+          }
+        });
+
+        clearStatsBtn.addEventListener('click', function () {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY_STATS);
+          } catch (err) {
+            // ข้ามหากไม่สามารถลบได้
+          }
+          renderStats();
+          boardHint.textContent = 'ล้างสถิติทั้งหมดเรียบร้อยแล้ว';
+        });
+
+        // เริ่มเกมแรกทันทีเมื่อโหลดหน้า
+        renderSoundToggle();
+        startNewGame();
+      })();
+    </script>
+  </body>
+</html>
